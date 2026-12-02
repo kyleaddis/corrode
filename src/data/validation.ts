@@ -1,0 +1,1557 @@
+/**
+ * Published results that corrode must reproduce.
+ *
+ * Rules: `printed` comes from the source, never from corrode. `low`/`high` come
+ * from the source's precision, with the reason in `basis`; do not widen them to
+ * make a case pass. Leave out `low`/`high` when the source gives no uncertainty
+ * (usually measurements): the comparison is then reported but not judged.
+ *
+ * kind:
+ *   author          published by the model's authors
+ *   worked-example  someone else's calculation with the same equations
+ *   independent     another program's output
+ *   measured        experimental corrosion rate
+ *
+ * `quantity` is rate_mm_per_year or the name of any result component. With
+ * `potential_v` (V vs SHE) it is a reaction's current on a polarization curve.
+ *
+ * Converted from pycorr's validation.toml by scripts/validation_data.py (then "pycorr" -> "corrode").
+ */
+
+import type { Case, Gap } from "../validation.ts";
+
+export const CASES: readonly Case[] = [
+  {
+    "id": "dwlm1991-nomogram",
+    "model": "dewaard-1991",
+    "kind": "author",
+    "source": "de Waard, Lotz & Milliams 1991, nomogram example: '0.2 bar CO2 at 120 °C gives 10 x 0.7 = 7 mm/y'",
+    "locator": "Figure 1, p. 977. The nomogram uses partial pressure; at 0.2 bar the fugacity is 0.02% lower",
+    "url": "https://doi.org/10.5006/1.3585212",
+    "inputs": {
+      "temperature_c": 120,
+      "pressure_bar": 0.2,
+      "co2_mol_percent": 100
+    },
+    "expect": [
+      {
+        "quantity": "base_rate_mm_per_year",
+        "printed": 10,
+        "low": 9.5,
+        "high": 10.5,
+        "basis": "read as two significant figures"
+      },
+      {
+        "quantity": "scale_factor",
+        "printed": 0.7,
+        "low": 0.65,
+        "high": 0.75,
+        "basis": "one decimal place"
+      },
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 7,
+        "low": 6.175,
+        "high": 7.875,
+        "basis": "product of the two rounded factors (9.5 x 0.65 to 10.5 x 0.75)"
+      }
+    ]
+  },
+  {
+    "id": "dwlm1991-ph-nomogram",
+    "model": "dewaard-1991",
+    "kind": "author",
+    "source": "de Waard, Lotz & Milliams 1991, pH nomogram example: '0.4 bar CO2 at 40 °C gives pH of 4.1'",
+    "locator": "Figure 6, p. 979 (Eq 7)",
+    "url": "https://doi.org/10.5006/1.3585212",
+    "inputs": {
+      "temperature_c": 40,
+      "pressure_bar": 0.4,
+      "co2_mol_percent": 100
+    },
+    "expect": [
+      {
+        "quantity": "co2_ph",
+        "printed": 4.1,
+        "low": 4.05,
+        "high": 4.15,
+        "basis": "one decimal place"
+      }
+    ]
+  },
+  {
+    "id": "dwlm1991-scaling-temperature",
+    "model": "dewaard-1991",
+    "kind": "author",
+    "source": "de Waard, Lotz & Milliams 1991, scaling temperature at 1 bar CO2 is 85 °C",
+    "locator": "Figure 5, p. 978: secondary axis 'temp(1 bar CO2) = 85 ...' at 1/Tscale - 1/T = 0 (Eq 5)",
+    "url": "https://doi.org/10.5006/1.3585212",
+    "inputs": {
+      "temperature_c": 85,
+      "pressure_bar": 1,
+      "co2_mol_percent": 100
+    },
+    "expect": [
+      {
+        "quantity": "scaling_temperature_c",
+        "printed": 85,
+        "low": 84.5,
+        "high": 85.5,
+        "basis": "whole degrees"
+      }
+    ]
+  },
+  {
+    "id": "dwlm1991-once-through-20c",
+    "model": "dewaard-1991",
+    "kind": "measured",
+    "source": "de Waard, Lotz & Milliams 1991: corrosion in Fe-free 'once-through' tests at the initial pH was 3.3 times the nomogram rate at 20 °C",
+    "locator": "p. 980, text under Eq 9; Figure 8. Input pH is the initial pH from Eq 7",
+    "url": "https://doi.org/10.5006/1.3585212",
+    "inputs": {
+      "temperature_c": 20,
+      "pressure_bar": 1,
+      "co2_mol_percent": 100,
+      "ph": 3.794
+    },
+    "expect": [
+      {
+        "quantity": "ph_factor",
+        "printed": 3.3,
+        "basis": "observed ratio; the paper gives no uncertainty"
+      }
+    ]
+  },
+  {
+    "id": "dwlm1991-once-through-80c",
+    "model": "dewaard-1991",
+    "kind": "measured",
+    "source": "de Waard, Lotz & Milliams 1991: corrosion in Fe-free 'once-through' tests at the initial pH was 2.2 times the nomogram rate at 80 °C",
+    "locator": "p. 980, text under Eq 9; Figure 8. Input pH is the initial pH from Eq 7",
+    "url": "https://doi.org/10.5006/1.3585212",
+    "inputs": {
+      "temperature_c": 80,
+      "pressure_bar": 1,
+      "co2_mol_percent": 100,
+      "ph": 4.044
+    },
+    "expect": [
+      {
+        "quantity": "ph_factor",
+        "printed": 2.2,
+        "basis": "observed ratio; the paper gives no uncertainty"
+      }
+    ]
+  },
+  {
+    "id": "dld1995-fig6-ph39-31ms",
+    "model": "dewaard-1995",
+    "kind": "measured",
+    "source": "de Waard, Lotz & Dugstad 1995, measured corrosion rate of St-52 steel at 40 °C, 2.5 bar CO2, pH 3.9, 3.1 m/s: 19.7 mm/y",
+    "locator": "Figure 6, p. 12, read from the plot by pixel position (about ±0.2 mm/y). Diameter 0.05 m as stated for Figure 9; the 80 mm test loop split by the row of coupons has a hydraulic diameter of 0.049 m",
+    "url": "https://www.osti.gov/biblio/106125",
+    "inputs": {
+      "temperature_c": 40,
+      "pressure_bar": 2.5,
+      "co2_mol_percent": 100,
+      "velocity_m_s": 3.1,
+      "diameter_m": 0.05,
+      "ph": 3.9
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 19.7,
+        "basis": "measured; the paper reports a 25% standard deviation for the model against such data"
+      }
+    ]
+  },
+  {
+    "id": "dld1995-fig6-ph39-85ms",
+    "model": "dewaard-1995",
+    "kind": "measured",
+    "source": "de Waard, Lotz & Dugstad 1995, measured corrosion rate of St-52 steel at 40 °C, 2.5 bar CO2, pH 3.9, 8.5 m/s: 24.2 mm/y",
+    "locator": "Figure 6, p. 12, read from the plot by pixel position (about ±0.2 mm/y). Diameter 0.05 m as stated for Figure 9; the 80 mm test loop split by the row of coupons has a hydraulic diameter of 0.049 m",
+    "url": "https://www.osti.gov/biblio/106125",
+    "inputs": {
+      "temperature_c": 40,
+      "pressure_bar": 2.5,
+      "co2_mol_percent": 100,
+      "velocity_m_s": 8.5,
+      "diameter_m": 0.05,
+      "ph": 3.9
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 24.2,
+        "basis": "measured; the paper reports a 25% standard deviation for the model against such data"
+      }
+    ]
+  },
+  {
+    "id": "dld1995-fig6-ph39-13ms",
+    "model": "dewaard-1995",
+    "kind": "measured",
+    "source": "de Waard, Lotz & Dugstad 1995, measured corrosion rate of St-52 steel at 40 °C, 2.5 bar CO2, pH 3.9, 13 m/s: 26.2 mm/y",
+    "locator": "Figure 6, p. 12, read from the plot by pixel position (about ±0.2 mm/y). Diameter 0.05 m as stated for Figure 9; the 80 mm test loop split by the row of coupons has a hydraulic diameter of 0.049 m",
+    "url": "https://www.osti.gov/biblio/106125",
+    "inputs": {
+      "temperature_c": 40,
+      "pressure_bar": 2.5,
+      "co2_mol_percent": 100,
+      "velocity_m_s": 13,
+      "diameter_m": 0.05,
+      "ph": 3.9
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 26.2,
+        "basis": "measured; the paper reports a 25% standard deviation for the model against such data"
+      }
+    ]
+  },
+  {
+    "id": "dld1995-fig6-ph565-31ms",
+    "model": "dewaard-1995",
+    "kind": "measured",
+    "source": "de Waard, Lotz & Dugstad 1995, measured corrosion rate of St-52 steel at 40 °C, 2.5 bar CO2, pH 5.65, 3.1 m/s: 7.0 mm/y",
+    "locator": "Figure 6, p. 12, read from the plot by pixel position (about ±0.2 mm/y). Diameter 0.05 m as stated for Figure 9; the 80 mm test loop split by the row of coupons has a hydraulic diameter of 0.049 m",
+    "url": "https://www.osti.gov/biblio/106125",
+    "inputs": {
+      "temperature_c": 40,
+      "pressure_bar": 2.5,
+      "co2_mol_percent": 100,
+      "velocity_m_s": 3.1,
+      "diameter_m": 0.05,
+      "ph": 5.65
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 7.0,
+        "basis": "measured; the paper reports a 25% standard deviation for the model against such data"
+      }
+    ]
+  },
+  {
+    "id": "dld1995-fig6-ph565-85ms",
+    "model": "dewaard-1995",
+    "kind": "measured",
+    "source": "de Waard, Lotz & Dugstad 1995, measured corrosion rate of St-52 steel at 40 °C, 2.5 bar CO2, pH 5.65, 8.5 m/s: 10.1 mm/y",
+    "locator": "Figure 6, p. 12, read from the plot by pixel position (about ±0.2 mm/y). Diameter 0.05 m as stated for Figure 9; the 80 mm test loop split by the row of coupons has a hydraulic diameter of 0.049 m",
+    "url": "https://www.osti.gov/biblio/106125",
+    "inputs": {
+      "temperature_c": 40,
+      "pressure_bar": 2.5,
+      "co2_mol_percent": 100,
+      "velocity_m_s": 8.5,
+      "diameter_m": 0.05,
+      "ph": 5.65
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 10.1,
+        "basis": "measured; the paper reports a 25% standard deviation for the model against such data"
+      }
+    ]
+  },
+  {
+    "id": "dld1995-fig6-ph565-13ms",
+    "model": "dewaard-1995",
+    "kind": "measured",
+    "source": "de Waard, Lotz & Dugstad 1995, measured corrosion rate of St-52 steel at 40 °C, 2.5 bar CO2, pH 5.65, 13 m/s: 7.2 mm/y",
+    "locator": "Figure 6, p. 12, read from the plot by pixel position (about ±0.2 mm/y). Diameter 0.05 m as stated for Figure 9; the 80 mm test loop split by the row of coupons has a hydraulic diameter of 0.049 m",
+    "url": "https://www.osti.gov/biblio/106125",
+    "inputs": {
+      "temperature_c": 40,
+      "pressure_bar": 2.5,
+      "co2_mol_percent": 100,
+      "velocity_m_s": 13,
+      "diameter_m": 0.05,
+      "ph": 5.65
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 7.2,
+        "basis": "measured; the paper reports a 25% standard deviation for the model against such data"
+      }
+    ]
+  },
+  {
+    "id": "aaker-gas-line",
+    "model": "dewaard-1991",
+    "kind": "worked-example",
+    "source": "G. A. Aaker Jr., CO2 corrosion prediction example: 48 °C, 245 psi, 4% CO2 gives 2.19 mm/y",
+    "locator": "Pages 2-3. Takes 15 psi/bar, so pressure is 16.33 bar. (One line misprints 48 °C as 68 °C.)",
+    "url": "https://engineeringserviceslp.com/wp-content/uploads/2020/11/CORR1-PREDICTIONS.pdf",
+    "inputs": {
+      "temperature_c": 48,
+      "pressure_bar": 16.3333,
+      "co2_mol_percent": 4
+    },
+    "expect": [
+      {
+        "quantity": "co2_fugacity_bar",
+        "printed": 0.6221,
+        "low": 0.6209,
+        "high": 0.6233,
+        "basis": "its exponent -0.0013 is rounded to 2 figures (-0.00135 to -0.00125)"
+      },
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 2.19,
+        "low": 2.165,
+        "high": 2.215,
+        "basis": "its intermediate 5.32 is rounded to 2 decimals, so ±0.005 in log10(rate)"
+      }
+    ]
+  },
+  {
+    "id": "midstream-example",
+    "model": "dewaard-1991",
+    "kind": "worked-example",
+    "source": "Midstream Calculator, worked example: 65 °C, 2 bar CO2 gives 8.8 mm/y",
+    "locator": "Section 2. Uses partial pressure; at 2 bar fugacity changes the rate by 0.3%",
+    "url": "https://midstreamcalculator.com/engineering/pipeline-ops/co2-corrosion-fundamentals.html",
+    "inputs": {
+      "temperature_c": 65,
+      "pressure_bar": 2,
+      "co2_mol_percent": 100
+    },
+    "expect": [
+      {
+        "quantity": "base_rate_mm_per_year",
+        "printed": 8.8,
+        "low": 8.75,
+        "high": 8.85,
+        "basis": "one decimal place"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-fugacity",
+    "model": "dewaard-1991",
+    "kind": "independent",
+    "source": "NeqSim, NORSOK M-506 fugacity coefficient 0.9034571 at 60 °C, 40 bara (1% CO2, so 0.4 bar x 0.9034571)",
+    "locator": "NORSOK M-506 documentation page",
+    "url": "https://equinor.github.io/neqsim/process/corrosion/norsok_m506_corrosion_rate",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 40,
+      "co2_mol_percent": 1
+    },
+    "expect": [
+      {
+        "quantity": "co2_fugacity_bar",
+        "printed": 0.36138284,
+        "low": 0.36138282,
+        "high": 0.36138286,
+        "basis": "seven decimal places in the coefficient"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-documented",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 documented example: 60 °C, 40 bara, 1 mol% CO2, pH 4, 19 Pa gives 6.30919 mm/year",
+    "locator": "NORSOK M-506 documentation page, 'Unmitigated rate from the 2005 edition'",
+    "url": "https://equinor.github.io/neqsim/process/corrosion/norsok_m506_corrosion_rate",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 40,
+      "co2_mol_percent": 1,
+      "ph": 4,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 6.30919,
+        "low": 6.309185,
+        "high": 6.309195,
+        "basis": "five decimal places"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-given-fugacity",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 unit test: 60 °C, fugacity 0.38275 bar, pH 4, 19 Pa",
+    "locator": "NorsokM506Rev2Test.referenceCaseDistinguishesSpecifiedFugacityFromCalculatedFugacity",
+    "url": "https://github.com/equinor/neqsim/blob/308bef1dfb/src/test/java/neqsim/process/corrosion/NorsokM506Rev2Test.java",
+    "inputs": {
+      "temperature_c": 60,
+      "co2_fugacity_bar": 0.38275,
+      "ph": 4,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 6.537947513998961,
+        "low": 6.537947512998961,
+        "high": 6.537947514998961,
+        "basis": "the test asserts 1e-12; 1e-9 allowed for floating point"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-table-5c",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 unit test: rate at each Table 1 temperature, fugacity 1 bar, pH 5.5, 19 Pa",
+    "locator": "NorsokM506Rev2Test.rateUsesThePHCurveAtEachTabulatedTemperature",
+    "url": "https://github.com/equinor/neqsim/blob/308bef1dfb/src/test/java/neqsim/process/corrosion/NorsokM506Rev2Test.java",
+    "inputs": {
+      "temperature_c": 5,
+      "co2_fugacity_bar": 1.0,
+      "ph": 5.5,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.295344,
+        "low": 0.29534399899999997,
+        "high": 0.295344001,
+        "basis": "the test asserts 1e-11; 1e-9 allowed for floating point"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-table-15c",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 unit test: rate at each Table 1 temperature, fugacity 1 bar, pH 5.5, 19 Pa",
+    "locator": "NorsokM506Rev2Test.rateUsesThePHCurveAtEachTabulatedTemperature",
+    "url": "https://github.com/equinor/neqsim/blob/308bef1dfb/src/test/java/neqsim/process/corrosion/NorsokM506Rev2Test.java",
+    "inputs": {
+      "temperature_c": 15,
+      "co2_fugacity_bar": 1.0,
+      "ph": 5.5,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.917748,
+        "low": 0.917747999,
+        "high": 0.917748001,
+        "basis": "the test asserts 1e-11; 1e-9 allowed for floating point"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-table-20c",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 unit test: rate at each Table 1 temperature, fugacity 1 bar, pH 5.5, 19 Pa",
+    "locator": "NorsokM506Rev2Test.rateUsesThePHCurveAtEachTabulatedTemperature",
+    "url": "https://github.com/equinor/neqsim/blob/308bef1dfb/src/test/java/neqsim/process/corrosion/NorsokM506Rev2Test.java",
+    "inputs": {
+      "temperature_c": 20,
+      "co2_fugacity_bar": 1.0,
+      "ph": 5.5,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 2.5526701,
+        "low": 2.5526700989999997,
+        "high": 2.552670101,
+        "basis": "the test asserts 1e-11; 1e-9 allowed for floating point"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-table-40c",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 unit test: rate at each Table 1 temperature, fugacity 1 bar, pH 5.5, 19 Pa",
+    "locator": "NorsokM506Rev2Test.rateUsesThePHCurveAtEachTabulatedTemperature",
+    "url": "https://github.com/equinor/neqsim/blob/308bef1dfb/src/test/java/neqsim/process/corrosion/NorsokM506Rev2Test.java",
+    "inputs": {
+      "temperature_c": 40,
+      "co2_fugacity_bar": 1.0,
+      "ph": 5.5,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 4.78531835,
+        "low": 4.785318349,
+        "high": 4.785318351,
+        "basis": "the test asserts 1e-11; 1e-9 allowed for floating point"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-table-60c",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 unit test: rate at each Table 1 temperature, fugacity 1 bar, pH 5.5, 19 Pa",
+    "locator": "NorsokM506Rev2Test.rateUsesThePHCurveAtEachTabulatedTemperature",
+    "url": "https://github.com/equinor/neqsim/blob/308bef1dfb/src/test/java/neqsim/process/corrosion/NorsokM506Rev2Test.java",
+    "inputs": {
+      "temperature_c": 60,
+      "co2_fugacity_bar": 1.0,
+      "ph": 5.5,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 4.0484585625,
+        "low": 4.0484585614999995,
+        "high": 4.0484585635,
+        "basis": "the test asserts 1e-11; 1e-9 allowed for floating point"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-table-80c",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 unit test: rate at each Table 1 temperature, fugacity 1 bar, pH 5.5, 19 Pa",
+    "locator": "NorsokM506Rev2Test.rateUsesThePHCurveAtEachTabulatedTemperature",
+    "url": "https://github.com/equinor/neqsim/blob/308bef1dfb/src/test/java/neqsim/process/corrosion/NorsokM506Rev2Test.java",
+    "inputs": {
+      "temperature_c": 80,
+      "co2_fugacity_bar": 1.0,
+      "ph": 5.5,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 3.1954971949482,
+        "low": 3.1954971939481998,
+        "high": 3.1954971959482,
+        "basis": "the test asserts 1e-11; 1e-9 allowed for floating point"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-table-90c",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 unit test: rate at each Table 1 temperature, fugacity 1 bar, pH 5.5, 19 Pa",
+    "locator": "NorsokM506Rev2Test.rateUsesThePHCurveAtEachTabulatedTemperature",
+    "url": "https://github.com/equinor/neqsim/blob/308bef1dfb/src/test/java/neqsim/process/corrosion/NorsokM506Rev2Test.java",
+    "inputs": {
+      "temperature_c": 90,
+      "co2_fugacity_bar": 1.0,
+      "ph": 5.5,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.8194121022589,
+        "low": 0.8194121012589001,
+        "high": 0.8194121032589,
+        "basis": "the test asserts 1e-11; 1e-9 allowed for floating point"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-table-120c",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 unit test: rate at each Table 1 temperature, fugacity 1 bar, pH 5.5, 19 Pa",
+    "locator": "NorsokM506Rev2Test.rateUsesThePHCurveAtEachTabulatedTemperature",
+    "url": "https://github.com/equinor/neqsim/blob/308bef1dfb/src/test/java/neqsim/process/corrosion/NorsokM506Rev2Test.java",
+    "inputs": {
+      "temperature_c": 120,
+      "co2_fugacity_bar": 1.0,
+      "ph": 5.5,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 1.199590875,
+        "low": 1.1995908739999999,
+        "high": 1.199590876,
+        "basis": "the test asserts 1e-11; 1e-9 allowed for floating point"
+      }
+    ]
+  },
+  {
+    "id": "neqsim-norsok-table-150c",
+    "model": "norsok-m506",
+    "kind": "independent",
+    "source": "NeqSim (Equinor), NORSOK M-506 Rev. 2 unit test: rate at each Table 1 temperature, fugacity 1 bar, pH 5.5, 19 Pa",
+    "locator": "NorsokM506Rev2Test.rateUsesThePHCurveAtEachTabulatedTemperature",
+    "url": "https://github.com/equinor/neqsim/blob/308bef1dfb/src/test/java/neqsim/process/corrosion/NorsokM506Rev2Test.java",
+    "inputs": {
+      "temperature_c": 150,
+      "co2_fugacity_bar": 1.0,
+      "ph": 5.5,
+      "wall_shear_stress_pa": 19
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.192511,
+        "low": 0.192510999,
+        "high": 0.192511001,
+        "basis": "the test asserts 1e-11; 1e-9 allowed for floating point"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig11-ph4",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted polarisation curves, pure CO2, pH 4, 30 °C, 1 bar total, 1 wt% NaCl, 1000 rpm rotating cylinder",
+    "locator": "Figure 11, p. 34, read by pixel position. Inputs: 12 mm cylinder (Figure 39's electrode) at 1000 rpm = 0.628 m/s; CO2 is 95.8% of the gas after water vapour (0.042 bar at 30 °C); 1 wt% NaCl is 0.171 mol/L",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 30,
+      "pressure_bar": 1,
+      "co2_mol_percent": 95.8,
+      "ph": 4,
+      "ionic_strength_molar": 0.171,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "h_limiting_current_a_m2",
+        "printed": 2.02,
+        "low": 1.919,
+        "high": 2.121,
+        "basis": "vertical line on a log axis, read to ±0.02 decade"
+      },
+      {
+        "quantity": "h2co3_limiting_current_a_m2",
+        "printed": 1.31,
+        "low": 1.2445,
+        "high": 1.3755,
+        "basis": "vertical line on a log axis, read to ±0.02 decade"
+      },
+      {
+        "quantity": "corrosion_potential_v_she",
+        "printed": -0.479,
+        "low": -0.489,
+        "high": -0.469,
+        "basis": "flat part of the sweeps at -0.676 V vs saturated Ag/AgCl (+0.197 V to SHE), read to ±5 mV; ±10 mV allows for the reference conversion"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig12-ph5",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted polarisation curves, pure CO2, pH 5, 30 °C, 1 bar total, 1 wt% NaCl, 1000 rpm rotating cylinder",
+    "locator": "Figure 12, p. 35, read by pixel position. Inputs: 12 mm cylinder (Figure 39's electrode) at 1000 rpm = 0.628 m/s; CO2 is 95.8% of the gas after water vapour (0.042 bar at 30 °C); 1 wt% NaCl is 0.171 mol/L",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 30,
+      "pressure_bar": 1,
+      "co2_mol_percent": 95.8,
+      "ph": 5,
+      "ionic_strength_molar": 0.171,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "h_limiting_current_a_m2",
+        "printed": 0.207,
+        "low": 0.1966,
+        "high": 0.2173,
+        "basis": "vertical line on a log axis, read to ±0.02 decade"
+      },
+      {
+        "quantity": "h2co3_limiting_current_a_m2",
+        "printed": 1.32,
+        "low": 1.254,
+        "high": 1.386,
+        "basis": "vertical line on a log axis, read to ±0.02 decade"
+      },
+      {
+        "quantity": "corrosion_potential_v_she",
+        "printed": -0.499,
+        "low": -0.509,
+        "high": -0.489,
+        "basis": "flat part of the sweeps at -0.696 V vs saturated Ag/AgCl (+0.197 V to SHE), read to ±5 mV; ±10 mV allows for the reference conversion"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig11-ph4-curves",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: each reaction's predicted current against potential, pure CO2, pH 4, 30 °C, 1 bar total, 1 wt% NaCl, 1000 rpm rotating cylinder",
+    "locator": "Figure 11, p. 34: points on the dotted reaction lines, read by pixel position away from where lines cross. Potentials converted from saturated Ag/AgCl by +0.197 V; the iron line confirms this to a few mV. Inputs as in freecorp2-fig11-ph4",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 30,
+      "pressure_bar": 1,
+      "co2_mol_percent": 95.8,
+      "ph": 4,
+      "ionic_strength_molar": 0.171,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "h_reduction_a_m2",
+        "potential_v": -0.24,
+        "printed": 0.0445,
+        "low": 0.03535,
+        "high": 0.05602,
+        "basis": "read by pixel position to about ±0.03 decade; ±0.1 decade allows for the dots' width"
+      },
+      {
+        "quantity": "h_reduction_a_m2",
+        "potential_v": -0.257,
+        "printed": 0.0592,
+        "low": 0.04702,
+        "high": 0.07453,
+        "basis": "read by pixel position to about ±0.03 decade; ±0.1 decade allows for the dots' width"
+      },
+      {
+        "quantity": "iron_dissolution_a_m2",
+        "potential_v": -0.5692,
+        "printed": 0.0173,
+        "low": 0.01374,
+        "high": 0.02178,
+        "basis": "read by pixel position to about ±0.03 decade; ±0.1 decade allows for the dots' width"
+      },
+      {
+        "quantity": "iron_dissolution_a_m2",
+        "potential_v": -0.4006,
+        "printed": 292.0,
+        "low": 231.9,
+        "high": 367.6,
+        "basis": "read by pixel position to about ±0.03 decade; ±0.1 decade allows for the dots' width"
+      },
+      {
+        "quantity": "h2co3_reduction_a_m2",
+        "potential_v": -0.231,
+        "printed": 0.0282,
+        "basis": "not judged: corrode follows the manual's Eq 62 with its stated 0.014 A/m2 and 50 kJ/mol, which give a line 20-33% below this figure's; the cause is unknown"
+      },
+      {
+        "quantity": "h2co3_reduction_a_m2",
+        "potential_v": -0.299,
+        "printed": 0.0938,
+        "basis": "not judged: corrode follows the manual's Eq 62 with its stated 0.014 A/m2 and 50 kJ/mol, which give a line 20-33% below this figure's; the cause is unknown"
+      },
+      {
+        "quantity": "h2co3_reduction_a_m2",
+        "potential_v": -0.352,
+        "printed": 0.21,
+        "basis": "not judged: corrode follows the manual's Eq 62 with its stated 0.014 A/m2 and 50 kJ/mol, which give a line 20-33% below this figure's; the cause is unknown"
+      },
+      {
+        "quantity": "h2o_reduction_a_m2",
+        "potential_v": -0.5273,
+        "printed": 0.0274,
+        "basis": "not judged: corrode follows the manual's Eq 46 with its stated 2e-5 A/m2 and 30 kJ/mol, which give a line 4-5 times below this figure's; the figure and the printed equation disagree"
+      },
+      {
+        "quantity": "h2o_reduction_a_m2",
+        "potential_v": -1.0126,
+        "printed": 303.0,
+        "basis": "not judged: corrode follows the manual's Eq 46 with its stated 2e-5 A/m2 and 30 kJ/mol, which give a line 4-5 times below this figure's; the figure and the printed equation disagree"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig12-ph5-curves",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: each reaction's predicted current against potential, pure CO2, pH 5, 30 °C, 1 bar total, 1 wt% NaCl, 1000 rpm rotating cylinder",
+    "locator": "Figure 12, p. 35: points on the dotted reaction lines, read by pixel position away from where lines cross. Potentials converted from saturated Ag/AgCl by +0.197 V; the iron line confirms this to a few mV. Inputs as in freecorp2-fig12-ph5",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 30,
+      "pressure_bar": 1,
+      "co2_mol_percent": 95.8,
+      "ph": 5,
+      "ionic_strength_molar": 0.171,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "h_reduction_a_m2",
+        "potential_v": -0.301,
+        "printed": 0.0137,
+        "low": 0.01088,
+        "high": 0.01725,
+        "basis": "read by pixel position to about ±0.03 decade; ±0.1 decade allows for the dots' width"
+      },
+      {
+        "quantity": "h_reduction_a_m2",
+        "potential_v": -0.35,
+        "printed": 0.0312,
+        "low": 0.02478,
+        "high": 0.03928,
+        "basis": "read by pixel position to about ±0.03 decade; ±0.1 decade allows for the dots' width"
+      },
+      {
+        "quantity": "h_reduction_a_m2",
+        "potential_v": -0.4,
+        "printed": 0.0662,
+        "low": 0.05258,
+        "high": 0.08334,
+        "basis": "read by pixel position to about ±0.03 decade; ±0.1 decade allows for the dots' width"
+      },
+      {
+        "quantity": "iron_dissolution_a_m2",
+        "potential_v": -0.5704,
+        "printed": 0.0162,
+        "low": 0.01287,
+        "high": 0.02039,
+        "basis": "read by pixel position to about ±0.03 decade; ±0.1 decade allows for the dots' width"
+      },
+      {
+        "quantity": "iron_dissolution_a_m2",
+        "potential_v": -0.3986,
+        "printed": 311.0,
+        "low": 247,
+        "high": 391.5,
+        "basis": "read by pixel position to about ±0.03 decade; ±0.1 decade allows for the dots' width"
+      },
+      {
+        "quantity": "h2co3_reduction_a_m2",
+        "potential_v": -0.302,
+        "printed": 0.0935,
+        "basis": "not judged: corrode follows the manual's Eq 62 with its stated 0.014 A/m2 and 50 kJ/mol, which give a line 20-33% below this figure's; the cause is unknown"
+      },
+      {
+        "quantity": "h2co3_reduction_a_m2",
+        "potential_v": -0.351,
+        "printed": 0.213,
+        "basis": "not judged: corrode follows the manual's Eq 62 with its stated 0.014 A/m2 and 50 kJ/mol, which give a line 20-33% below this figure's; the cause is unknown"
+      },
+      {
+        "quantity": "h2co3_reduction_a_m2",
+        "potential_v": -0.402,
+        "printed": 0.463,
+        "basis": "not judged: corrode follows the manual's Eq 62 with its stated 0.014 A/m2 and 50 kJ/mol, which give a line 20-33% below this figure's; the cause is unknown"
+      },
+      {
+        "quantity": "h2o_reduction_a_m2",
+        "potential_v": -0.4982,
+        "printed": 0.0203,
+        "basis": "not judged: corrode follows the manual's Eq 46 with its stated 2e-5 A/m2 and 30 kJ/mol, which give a line 4-5 times below this figure's; the figure and the printed equation disagree"
+      },
+      {
+        "quantity": "h2o_reduction_a_m2",
+        "potential_v": -0.9991,
+        "printed": 304.0,
+        "basis": "not judged: corrode follows the manual's Eq 46 with its stated 2e-5 A/m2 and 30 kJ/mol, which give a line 4-5 times below this figure's; the figure and the printed equation disagree"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig13-model-3bar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate at pH 5, 60 °C, 3 bar CO2: 6.18 mm/y",
+    "locator": "Figure 13, p. 35, model curve read by pixel position (±3%). The flow (\"different speed\") is not stated, so 1000 rpm on a 12 mm cylinder is assumed; 200 to 4000 rpm changes corrode's rate by about ±7%",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 3,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 6.18,
+        "basis": "not judged: the flow conditions are not stated"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig13-model-10bar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate at pH 5, 60 °C, 10 bar CO2: 12.5 mm/y",
+    "locator": "Figure 13, p. 35, model curve read by pixel position (±3%). The flow (\"different speed\") is not stated, so 1000 rpm on a 12 mm cylinder is assumed; 200 to 4000 rpm changes corrode's rate by about ±7%",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 10,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 12.5,
+        "basis": "not judged: the flow conditions are not stated"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig13-model-20bar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate at pH 5, 60 °C, 20 bar CO2: 17.7 mm/y",
+    "locator": "Figure 13, p. 35, model curve read by pixel position (±3%). The flow (\"different speed\") is not stated, so 1000 rpm on a 12 mm cylinder is assumed; 200 to 4000 rpm changes corrode's rate by about ±7%",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 20,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 17.7,
+        "basis": "not judged: the flow conditions are not stated"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig13-measured-1bar",
+    "model": "freecorp",
+    "kind": "measured",
+    "source": "FREECORP 2.0 manual: LPR corrosion rate at pH 5, 60 °C, 1 bar CO2: 0.94 mm/y",
+    "locator": "Figure 13, p. 35, read by pixel position (±3%). Flow assumed as for the model curve",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 1,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.94,
+        "basis": "measured; no uncertainty given"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig13-measured-3bar",
+    "model": "freecorp",
+    "kind": "measured",
+    "source": "FREECORP 2.0 manual: LPR corrosion rate at pH 5, 60 °C, 3 bar CO2: 8.0 mm/y",
+    "locator": "Figure 13, p. 35, read by pixel position (±3%). Flow assumed as for the model curve",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 3,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 8.0,
+        "basis": "measured; no uncertainty given"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig13-measured-10bar",
+    "model": "freecorp",
+    "kind": "measured",
+    "source": "FREECORP 2.0 manual: LPR corrosion rate at pH 5, 60 °C, 10 bar CO2: 19.8 mm/y",
+    "locator": "Figure 13, p. 35, read by pixel position (±3%). Flow assumed as for the model curve",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 10,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 19.8,
+        "basis": "measured; no uncertainty given"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig13-measured-20bar",
+    "model": "freecorp",
+    "kind": "measured",
+    "source": "FREECORP 2.0 manual: LPR corrosion rate at pH 5, 60 °C, 20 bar CO2: 29.5 mm/y",
+    "locator": "Figure 13, p. 35, read by pixel position (±3%). Flow assumed as for the model curve",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 20,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 29.5,
+        "basis": "measured; no uncertainty given"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2009-fig3-3bar-0.2ms",
+    "model": "freecorp",
+    "kind": "measured",
+    "source": "Nesic et al. 2009 (FREECORP 1.0 paper): flow-loop corrosion rate at 60 °C, pH 5, 3 bar CO2, 0.2 m/s in a 0.1 m pipe: 7.4 mm/y (FREECORP 1.0 predicted 9.1)",
+    "locator": "Figure 3, p. 16, bar heights read to about ±0.5 mm/y",
+    "url": "https://www.icmt.ohio.edu/documents/publications/8203.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 3,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "velocity_m_s": 0.2,
+      "diameter_m": 0.1
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 7.4,
+        "basis": "measured; error bars are shown but not quantified"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2009-fig3-3bar-1ms",
+    "model": "freecorp",
+    "kind": "measured",
+    "source": "Nesic et al. 2009 (FREECORP 1.0 paper): flow-loop corrosion rate at 60 °C, pH 5, 3 bar CO2, 1 m/s in a 0.1 m pipe: 8.0 mm/y (FREECORP 1.0 predicted 9.2)",
+    "locator": "Figure 3, p. 16, bar heights read to about ±0.5 mm/y",
+    "url": "https://www.icmt.ohio.edu/documents/publications/8203.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 3,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "velocity_m_s": 1,
+      "diameter_m": 0.1
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 8.0,
+        "basis": "measured; error bars are shown but not quantified"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2009-fig3-3bar-2ms",
+    "model": "freecorp",
+    "kind": "measured",
+    "source": "Nesic et al. 2009 (FREECORP 1.0 paper): flow-loop corrosion rate at 60 °C, pH 5, 3 bar CO2, 2 m/s in a 0.1 m pipe: 11.3 mm/y (FREECORP 1.0 predicted 9.2)",
+    "locator": "Figure 3, p. 16, bar heights read to about ±0.5 mm/y",
+    "url": "https://www.icmt.ohio.edu/documents/publications/8203.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 3,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "velocity_m_s": 2,
+      "diameter_m": 0.1
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 11.3,
+        "basis": "measured; error bars are shown but not quantified"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2009-fig3-10bar-0.2ms",
+    "model": "freecorp",
+    "kind": "measured",
+    "source": "Nesic et al. 2009 (FREECORP 1.0 paper): flow-loop corrosion rate at 60 °C, pH 5, 10 bar CO2, 0.2 m/s in a 0.1 m pipe: 20.4 mm/y (FREECORP 1.0 predicted 24.8)",
+    "locator": "Figure 3, p. 16, bar heights read to about ±0.5 mm/y",
+    "url": "https://www.icmt.ohio.edu/documents/publications/8203.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 10,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "velocity_m_s": 0.2,
+      "diameter_m": 0.1
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 20.4,
+        "basis": "measured; error bars are shown but not quantified"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2009-fig3-10bar-1ms",
+    "model": "freecorp",
+    "kind": "measured",
+    "source": "Nesic et al. 2009 (FREECORP 1.0 paper): flow-loop corrosion rate at 60 °C, pH 5, 10 bar CO2, 1 m/s in a 0.1 m pipe: 19.5 mm/y (FREECORP 1.0 predicted 24.8)",
+    "locator": "Figure 3, p. 16, bar heights read to about ±0.5 mm/y",
+    "url": "https://www.icmt.ohio.edu/documents/publications/8203.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 10,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "velocity_m_s": 1,
+      "diameter_m": 0.1
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 19.5,
+        "basis": "measured; error bars are shown but not quantified"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2009-fig3-10bar-2ms",
+    "model": "freecorp",
+    "kind": "measured",
+    "source": "Nesic et al. 2009 (FREECORP 1.0 paper): flow-loop corrosion rate at 60 °C, pH 5, 10 bar CO2, 2 m/s in a 0.1 m pipe: 23.4 mm/y (FREECORP 1.0 predicted 25.0)",
+    "locator": "Figure 3, p. 16, bar heights read to about ±0.5 mm/y",
+    "url": "https://www.icmt.ohio.edu/documents/publications/8203.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 10,
+      "co2_mol_percent": 100,
+      "ph": 5,
+      "velocity_m_s": 2,
+      "diameter_m": 0.1
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 23.4,
+        "basis": "measured; error bars are shown but not quantified"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-table5-h2s-solubility-20c",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: H2S solubility Ksol(H2S) at 20 °C is 0.11 mol/(L bar)",
+    "locator": "Table 5, p. 18. With 1 bar of pure H2S, the dissolved H2S concentration equals Ksol(H2S)",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 20,
+      "pressure_bar": 1,
+      "co2_mol_percent": 0,
+      "h2s_mol_percent": 100,
+      "ph": 4,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "dissolved_h2s_mol_l",
+        "printed": 0.11,
+        "low": 0.105,
+        "high": 0.115,
+        "basis": "printed to two significant figures"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-table5-h2s-solubility-40c",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: H2S solubility Ksol(H2S) at 40 °C is 0.069 mol/(L bar)",
+    "locator": "Table 5, p. 18. With 1 bar of pure H2S, the dissolved H2S concentration equals Ksol(H2S)",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 40,
+      "pressure_bar": 1,
+      "co2_mol_percent": 0,
+      "h2s_mol_percent": 100,
+      "ph": 4,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "dissolved_h2s_mol_l",
+        "printed": 0.069,
+        "low": 0.0685,
+        "high": 0.0695,
+        "basis": "printed to two significant figures"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-table5-h2s-solubility-60c",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: H2S solubility Ksol(H2S) at 60 °C is 0.05 mol/(L bar)",
+    "locator": "Table 5, p. 18. With 1 bar of pure H2S, the dissolved H2S concentration equals Ksol(H2S)",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 60,
+      "pressure_bar": 1,
+      "co2_mol_percent": 0,
+      "h2s_mol_percent": 100,
+      "ph": 4,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "dissolved_h2s_mol_l",
+        "printed": 0.05,
+        "low": 0.0495,
+        "high": 0.0505,
+        "basis": "printed to two significant figures"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-table5-h2s-solubility-80c",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: H2S solubility Ksol(H2S) at 80 °C is 0.04 mol/(L bar)",
+    "locator": "Table 5, p. 18. With 1 bar of pure H2S, the dissolved H2S concentration equals Ksol(H2S)",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 80,
+      "pressure_bar": 1,
+      "co2_mol_percent": 0,
+      "h2s_mol_percent": 100,
+      "ph": 4,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "dissolved_h2s_mol_l",
+        "printed": 0.04,
+        "low": 0.0395,
+        "high": 0.0405,
+        "basis": "printed to two significant figures"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig15-n2",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate with no H2S (pure N2), pH 4, 30 °C, 1 bar total, 1000 rpm rotating cylinder: 1.493 mm/y",
+    "locator": "Figure 15, p. 42, model curve read by pixel position (±0.02 mm/y). Inputs: H2S in N2, so no CO2; 12 mm cylinder (Figure 39's electrode, as for Figures 11-12) at 1000 rpm = 0.628 m/s; the figure's pH₂S in mbar is mol% x 10 at 1 bar",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 30,
+      "pressure_bar": 1,
+      "co2_mol_percent": 0,
+      "h2s_mol_percent": 0,
+      "ph": 4,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 1.493,
+        "basis": "not judged: with neither CO2 nor H2S corrode gives 1.73 mm/y, 16% above the figure, from the manual's H+, water and iron kinetics; the cause is unknown"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig15-0p1mbar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate with 0.1 mbar H2S in N2, pH 4, 30 °C, 1 bar total, 1000 rpm rotating cylinder: 0.996 mm/y",
+    "locator": "Figure 15, p. 42, model curve read by pixel position (±0.02 mm/y). Inputs: H2S in N2, so no CO2; 12 mm cylinder (Figure 39's electrode, as for Figures 11-12) at 1000 rpm = 0.628 m/s; the figure's pH₂S in mbar is mol% x 10 at 1 bar",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 30,
+      "pressure_bar": 1,
+      "co2_mol_percent": 0,
+      "h2s_mol_percent": 0.01,
+      "ph": 4,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.996,
+        "low": 0.9462,
+        "high": 1.0458,
+        "basis": "read by pixel position to ±0.02 mm/y; ±5% allows for the line width and the assumed electrode size"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig15-1mbar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate with 1 mbar H2S in N2, pH 4, 30 °C, 1 bar total, 1000 rpm rotating cylinder: 1.298 mm/y",
+    "locator": "Figure 15, p. 42, model curve read by pixel position (±0.02 mm/y). Inputs: H2S in N2, so no CO2; 12 mm cylinder (Figure 39's electrode, as for Figures 11-12) at 1000 rpm = 0.628 m/s; the figure's pH₂S in mbar is mol% x 10 at 1 bar",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 30,
+      "pressure_bar": 1,
+      "co2_mol_percent": 0,
+      "h2s_mol_percent": 0.1,
+      "ph": 4,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 1.298,
+        "low": 1.2331,
+        "high": 1.3629,
+        "basis": "read by pixel position to ±0.02 mm/y; ±5% allows for the line width and the assumed electrode size"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig15-10mbar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate with 10 mbar H2S in N2, pH 4, 30 °C, 1 bar total, 1000 rpm rotating cylinder: 1.596 mm/y",
+    "locator": "Figure 15, p. 42, model curve read by pixel position (±0.02 mm/y). Inputs: H2S in N2, so no CO2; 12 mm cylinder (Figure 39's electrode, as for Figures 11-12) at 1000 rpm = 0.628 m/s; the figure's pH₂S in mbar is mol% x 10 at 1 bar",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 30,
+      "pressure_bar": 1,
+      "co2_mol_percent": 0,
+      "h2s_mol_percent": 1,
+      "ph": 4,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 1.596,
+        "basis": "not judged: corrode is 9% above the figure here and 32% above at 100 mbar, where H2S reduction is a larger share of the current; the cause is unknown"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig15-100mbar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate with 100 mbar H2S in N2, pH 4, 30 °C, 1 bar total, 1000 rpm rotating cylinder: 1.793 mm/y",
+    "locator": "Figure 15, p. 42, model curve read by pixel position (±0.02 mm/y). Inputs: H2S in N2, so no CO2; 12 mm cylinder (Figure 39's electrode, as for Figures 11-12) at 1000 rpm = 0.628 m/s; the figure's pH₂S in mbar is mol% x 10 at 1 bar",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 30,
+      "pressure_bar": 1,
+      "co2_mol_percent": 0,
+      "h2s_mol_percent": 10,
+      "ph": 4,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 1.793,
+        "basis": "not judged: corrode is 32% above the figure here, where H2S reduction carries 40% of the cathodic current; the cause is unknown"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig33-0p01mbar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate with 0.01 mbar H2S in CO2 (Lee's experiments), pH 5, 20 °C, 1 bar total, 1 wt% NaCl, 1000 rpm: 0.345 mm/y",
+    "locator": "Figure 33, p. 59, model curve read by pixel position (±0.01 mm/y). Inputs: 12 mm cylinder at 1000 rpm = 0.628 m/s, as for Figures 11-12; the rest of the gas is CO2 after water vapour (0.023 bar at 20 °C); 1 wt% NaCl is 0.171 mol/L",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 20,
+      "pressure_bar": 1,
+      "co2_mol_percent": 97.699,
+      "h2s_mol_percent": 0.001,
+      "ph": 5,
+      "ionic_strength_molar": 0.171,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.345,
+        "basis": "not judged: corrode is about 30% below the figure; H2CO3 reduction carries about 60% of the cathodic current here, and its line is already 20-33% below the manual's pure-CO2 figures (11-12)"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig33-0p05mbar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate with 0.05 mbar H2S in CO2 (Lee's experiments), pH 5, 20 °C, 1 bar total, 1 wt% NaCl, 1000 rpm: 0.454 mm/y",
+    "locator": "Figure 33, p. 59, model curve read by pixel position (±0.01 mm/y). Inputs: 12 mm cylinder at 1000 rpm = 0.628 m/s, as for Figures 11-12; the rest of the gas is CO2 after water vapour (0.023 bar at 20 °C); 1 wt% NaCl is 0.171 mol/L",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 20,
+      "pressure_bar": 1,
+      "co2_mol_percent": 97.695,
+      "h2s_mol_percent": 0.005,
+      "ph": 5,
+      "ionic_strength_molar": 0.171,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.454,
+        "basis": "not judged: corrode is about 30% below the figure; H2CO3 reduction carries about 60% of the cathodic current here, and its line is already 20-33% below the manual's pure-CO2 figures (11-12)"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig33-0p1mbar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate with 0.1 mbar H2S in CO2 (Lee's experiments), pH 5, 20 °C, 1 bar total, 1 wt% NaCl, 1000 rpm: 0.504 mm/y",
+    "locator": "Figure 33, p. 59, model curve read by pixel position (±0.01 mm/y). Inputs: 12 mm cylinder at 1000 rpm = 0.628 m/s, as for Figures 11-12; the rest of the gas is CO2 after water vapour (0.023 bar at 20 °C); 1 wt% NaCl is 0.171 mol/L",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 20,
+      "pressure_bar": 1,
+      "co2_mol_percent": 97.69,
+      "h2s_mol_percent": 0.01,
+      "ph": 5,
+      "ionic_strength_molar": 0.171,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.504,
+        "basis": "not judged: corrode is about 30% below the figure; H2CO3 reduction carries about 60% of the cathodic current here, and its line is already 20-33% below the manual's pure-CO2 figures (11-12)"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig33-0p2mbar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate with 0.2 mbar H2S in CO2 (Lee's experiments), pH 5, 20 °C, 1 bar total, 1 wt% NaCl, 1000 rpm: 0.548 mm/y",
+    "locator": "Figure 33, p. 59, model curve read by pixel position (±0.01 mm/y). Inputs: 12 mm cylinder at 1000 rpm = 0.628 m/s, as for Figures 11-12; the rest of the gas is CO2 after water vapour (0.023 bar at 20 °C); 1 wt% NaCl is 0.171 mol/L",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 20,
+      "pressure_bar": 1,
+      "co2_mol_percent": 97.68,
+      "h2s_mol_percent": 0.02,
+      "ph": 5,
+      "ionic_strength_molar": 0.171,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.548,
+        "basis": "not judged: corrode is about 30% below the figure; H2CO3 reduction carries about 60% of the cathodic current here, and its line is already 20-33% below the manual's pure-CO2 figures (11-12)"
+      }
+    ]
+  },
+  {
+    "id": "freecorp2-fig33-0p335mbar",
+    "model": "freecorp",
+    "kind": "author",
+    "source": "FREECORP 2.0 manual: predicted corrosion rate with 0.335 mbar H2S in CO2 (Lee's experiments), pH 5, 20 °C, 1 bar total, 1 wt% NaCl, 1000 rpm: 0.593 mm/y",
+    "locator": "Figure 33, p. 59, model curve read by pixel position (±0.01 mm/y). Inputs: 12 mm cylinder at 1000 rpm = 0.628 m/s, as for Figures 11-12; the rest of the gas is CO2 after water vapour (0.023 bar at 20 °C); 1 wt% NaCl is 0.171 mol/L",
+    "url": "https://secure.icmt.ohio.edu/web/software/public/release/FREECORPTM.pdf",
+    "inputs": {
+      "temperature_c": 20,
+      "pressure_bar": 1,
+      "co2_mol_percent": 97.6665,
+      "h2s_mol_percent": 0.0335,
+      "ph": 5,
+      "ionic_strength_molar": 0.171,
+      "geometry": "rotating_cylinder",
+      "velocity_m_s": 0.6283,
+      "diameter_m": 0.012
+    },
+    "expect": [
+      {
+        "quantity": "rate_mm_per_year",
+        "printed": 0.593,
+        "basis": "not judged: corrode is about 30% below the figure; H2CO3 reduction carries about 60% of the cathodic current here, and its line is already 20-33% below the manual's pure-CO2 figures (11-12)"
+      }
+    ]
+  }
+];
+
+export const GAPS: readonly Gap[] = [
+  {
+    "model": "dewaard-1991",
+    "text": "The condensation, oil and glycol factors (Eqs 11-13) are not implemented."
+  },
+  {
+    "model": "dewaard-1995",
+    "text": "Implemented from the paper (CORROSION/95 paper 128). It gives no worked examples or tables. Figure 6 has measured points (included above, not judged), but its model curves fit constants of about 5.02 and 2.0 rather than the printed 4.93 and 2.45 (Eq 10), so they were probably drawn from an earlier fit and are not used. The paper reports a fit to 221 points with R2 = 0.91, a 25% standard deviation and a -4% mean error, which cannot be checked without the data. Smith & de Waard (2005) quote 4.84 and 2.8, which are the paper's zero-alloy baseline for normalised steels (Eqs 15-16) and need the composition factors (Eqs 17-18)."
+  },
+  {
+    "model": "norsok-m506",
+    "text": "The standard itself has not been consulted. The coefficients come from NeqSim's implementation and agree with three other open implementations (TNO GEMINI, Carbonex and corrosion_profiles_test) apart from one typo in two of them, which fails the continuity check. The standard's in-situ pH and wall shear stress calculations are not implemented: both are inputs. No published measured rate has been compared."
+  },
+  {
+    "model": "freecorp",
+    "text": "The steady-state CO2 and H2S model is implemented: no acetic acid, oxygen, or iron carbonate and iron sulfide layers (the manual's transient model), so sour rates are for a clean surface; the manual's Figure 37 shows the model over-predicting long sour exposures 10 to 50 times. It is written from the 2018 manual's equations, not from FREECORP's code. The manual does not give the H2CO3 diffusion coefficient, so 2.00e-9 m2/s from Nesic, Postlethwaite & Olsen (1996) is used, and it does not define the flow factor in Eq 63, so the 2009 paper's Eq 19 is used. The judged cases above check the limiting currents, corrosion potential, H+ reduction and iron dissolution against the manual's own polarisation curves (Figures 11 and 12). On the same figures the H2CO3 reduction line is 20-33% below the figures' and the water reduction line 4-5 times below, although corrode uses the manual's printed equations and constants for both; neither matters much at the corrosion potential there, where H+ and H2CO3 are close to their limiting currents. No printed corrosion rate has fully stated conditions. Against Figure 13 (60 °C, pH 5) corrode is 10-16% below the manual's model curve at 3-20 bar, more than the unstated flow explains, and about 2.4 times above it at 1 bar, where the curve may be a smoothed line through few points. FREECORP 2.0 itself under-predicts Figure 13's measurements above 3 bar, as does corrode; FREECORP 1.0 (2009, Figure 3) predicted about twice corrode's rate at 60 °C and pH 5. With H2S, the solubility matches Table 5, and against Figure 15 (H2S in N2, pH 4, 30 °C) corrode is within 4% of the manual's curve at 0.1 and 1 mbar and also reproduces the figure's measured open-circuit potentials (-0.615 to -0.658 V vs Ag/AgCl, against -0.62 to -0.66 measured), but is 9% above at 10 mbar, 32% above at 100 mbar and 16% above with no H2S. Against Figure 33 (H2S in CO2, pH 5, 20 °C) it is about 30% below throughout, probably the same H2CO3 shortfall as in Figures 11-12. Eq 26 prints Log(Tk), which must be the natural logarithm, and the text gives H2O reduction an H2S reaction order of 0.1 where Eq 77 uses -0.2 (followed)."
+  }
+];

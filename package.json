@@ -1,8 +1,29 @@
 {
   "name": "corrode",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "CO2 and H2S corrosion-rate models for carbon steel, in TypeScript.",
   "license": "Apache-2.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test",
+    "report": "node scripts/report.ts > docs/VALIDATION.md",
+    "reference": "uv run --project ../pycorr python scripts/reference.py > tests/fixtures/pycorr-reference.json"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
 }
